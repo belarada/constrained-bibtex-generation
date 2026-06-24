@@ -1,0 +1,314 @@
+// ======================================================
+// BibTeX grammar for Lark LALR(1) and SynCode
+// ======================================================
+//
+// Generation start symbol:
+//   start: one_item
+//
+// Full-file validation start symbol:
+//   bibtex: item*
+//
+// Use with SynCode:
+//   grammar default start -> one_item
+//
+// Use with tests/full .bib files:
+//   Lark(grammar, start="bibtex", parser="lalr")
+//
+// NOTE:
+// If a provided test uses start="bibTex", change it to start="bibtex".
+
+start: one_item
+one_item: item
+bibtex: item*
+
+
+// ======================================================
+// Top-level items
+// ======================================================
+
+?item: regular_entry
+     | string_entry
+     | preamble_entry
+     | comment_entry
+
+
+// ======================================================
+// Entry forms
+// ======================================================
+
+regular_entry: AT entry_type entry_body
+
+entry_type: standard_type
+          | IDENTIFIER
+
+string_entry: AT STRING_TYPE string_body
+
+preamble_entry: AT PREAMBLE_TYPE value_body
+
+comment_entry: AT COMMENT_TYPE comment_body
+
+
+// ======================================================
+// Entry bodies
+// ======================================================
+
+entry_body: LBRACE cite_key (COMMA field_list?)? RBRACE
+          | LPAREN cite_key (COMMA field_list?)? RPAREN
+
+string_body: LBRACE field_list? RBRACE
+           | LPAREN field_list? RPAREN
+
+value_body: LBRACE value RBRACE
+          | LPAREN value RPAREN
+
+comment_body: LBRACE comment_content* RBRACE
+            | LPAREN comment_content* RPAREN
+
+
+// ======================================================
+// Standard BibTeX entry types
+// ======================================================
+
+standard_type: ARTICLE
+             | BOOKLET
+             | BOOK
+             | CONFERENCE
+             | INPROCEEDINGS
+             | INCOLLECTION
+             | INBOOK
+             | MASTERSTHESIS
+             | MASTERTHESIS
+             | PHDTHESIS
+             | PROCEEDINGS
+             | TECHREPORT
+             | MANUAL
+             | MISC
+             | UNPUBLISHED
+
+
+// ======================================================
+// Fields
+// ======================================================
+
+field_list: field (COMMA field)* COMMA?
+
+field: field_name EQUAL value
+
+// Field names are usually identifiers.
+// The extra alternatives make SynCode prefix decoding robust when words
+// such as "booktitle" are lexed as BOOK + title.
+field_name: IDENTIFIER
+          | standard_type
+          | standard_type IDENTIFIER
+
+// Citation keys are position-dependent.
+// The lexer may classify keys such as Smith2020 as IDENTIFIER rather than CITE_KEY.
+cite_key: CITE_KEY
+        | IDENTIFIER
+
+
+// ======================================================
+// Values
+// ======================================================
+//
+// Supports:
+//   title = {text}
+//   title = "text"
+//   year = 2024
+//   journal = JACM
+//   title = "Part " # {Two}
+
+?value: value_part (HASH value_part)*
+
+?value_part: braced_value
+           | quoted_value
+           | INTEGER
+           | IDENTIFIER
+
+
+// ======================================================
+// Recursive braced values
+// ======================================================
+//
+// This recursion is essential for examples such as:
+//   title = {A Study of {Nested} Braces}
+
+braced_value: LBRACE braced_content* RBRACE
+
+?braced_content: braced_value
+               | ESCAPED_CHAR
+               | TEXT
+               | IDENTIFIER
+               | CITE_KEY
+               | INTEGER
+               | standard_type
+               | COMMA
+               | EQUAL
+               | HASH
+               | AT
+               | DQUOTE
+               | LPAREN
+               | RPAREN
+
+
+// ======================================================
+// Quoted values
+// ======================================================
+
+quoted_value: DQUOTE quoted_content* DQUOTE
+
+?quoted_content: braced_value
+               | ESCAPED_CHAR
+               | TEXT
+               | IDENTIFIER
+               | CITE_KEY
+               | INTEGER
+               | standard_type
+               | COMMA
+               | EQUAL
+               | HASH
+               | AT
+               | LPAREN
+               | RPAREN
+
+
+// ======================================================
+// Comment contents
+// ======================================================
+
+?comment_content: braced_value
+                | ESCAPED_CHAR
+                | TEXT
+                | IDENTIFIER
+                | CITE_KEY
+                | INTEGER
+                | standard_type
+                | COMMA
+                | EQUAL
+                | HASH
+                | AT
+                | DQUOTE
+
+
+// ======================================================
+// Punctuation tokens
+// ======================================================
+
+AT.10: "@"
+
+LBRACE.10: "{"
+RBRACE.10: "}"
+
+LPAREN.10: "("
+RPAREN.10: ")"
+
+COMMA.10: ","
+EQUAL.10: "="
+HASH.10: "#"
+
+DQUOTE.10: "\""
+
+
+// ======================================================
+// Standard entry type tokens
+// ======================================================
+//
+// Priorities reduce ambiguity for overlapping names,
+// for example book vs booklet.
+
+ARTICLE.5: /[aA][rR][tT][iI][cC][lL][eE]/
+
+BOOKLET.6: /[bB][oO][oO][kK][lL][eE][tT]/
+
+BOOK.5: /[bB][oO][oO][kK]/
+
+CONFERENCE.5: /[cC][oO][nN][fF][eE][rR][eE][nN][cC][eE]/
+
+INPROCEEDINGS.7: /[iI][nN][pP][rR][oO][cC][eE][eE][dD][iI][nN][gG][sS]/
+
+INCOLLECTION.7: /[iI][nN][cC][oO][lL][lL][eE][cC][tT][iI][oO][nN]/
+
+INBOOK.6: /[iI][nN][bB][oO][oO][kK]/
+
+MASTERSTHESIS.6: /[mM][aA][sS][tT][eE][rR][sS][tT][hH][eE][sS][iI][sS]/
+
+MASTERTHESIS.5: /[mM][aA][sS][tT][eE][rR][tT][hH][eE][sS][iI][sS]/
+
+PHDTHESIS.5: /[pP][hH][dD][tT][hH][eE][sS][iI][sS]/
+
+PROCEEDINGS.5: /[pP][rR][oO][cC][eE][eE][dD][iI][nN][gG][sS]/
+
+TECHREPORT.5: /[tT][eE][cC][hH][rR][eE][pP][oO][rR][tT]/
+
+MANUAL.5: /[mM][aA][nN][uU][aA][lL]/
+
+MISC.5: /[mM][iI][sS][cC]/
+
+UNPUBLISHED.5: /[uU][nN][pP][uU][bB][lL][iI][sS][hH][eE][dD]/
+
+
+// ======================================================
+// Special entry type tokens
+// ======================================================
+
+STRING_TYPE.5: /[sS][tT][rR][iI][nN][gG]/
+
+PREAMBLE_TYPE.5: /[pP][rR][eE][aA][mM][bB][lL][eE]/
+
+COMMENT_TYPE.5: /[cC][oO][mM][mM][eE][nN][tT]/
+
+
+// ======================================================
+// Generic tokens
+// ======================================================
+//
+// Examples:
+//   author
+//   date-added
+//   bdsk-url-1
+
+IDENTIFIER.2: /[A-Za-z_][A-Za-z0-9_:\-]*/
+
+// Citation keys:
+//   Smith2020
+//   Knuth:1984:TeXbook
+
+CITE_KEY.2: /[^,\s{}()="#]+/
+
+INTEGER.2: /[0-9]+/
+
+
+// ======================================================
+// Escapes and text
+// ======================================================
+//
+// Examples:
+//   M{\"u}ller
+//   \textbf{bold}
+
+ESCAPED_CHAR.3: /\\./
+
+// Generic text used inside braced values, quoted values,
+// and @comment bodies.
+//
+// It intentionally excludes:
+//   - whitespace, because WS is ignored globally
+//   - braces, quotes, parentheses, comma, equals, #, @
+//   - backslash, because escapes are handled by ESCAPED_CHAR
+//   - %, because BibTeX line comments start with %
+
+TEXT.0: /[^{}()"#=,@\\%\s]+/
+
+
+// ======================================================
+// Ignore rules
+// ======================================================
+
+%import common.WS
+
+%ignore WS
+
+// BibTeX line comments:
+//   % this is a comment
+
+%ignore /[ \t]*%[^\n\r]*/
